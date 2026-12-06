@@ -61,8 +61,9 @@ export async function extractDocumentWithQuality(filePath: string): Promise<Docu
     }
 
     console.log(`[OCRService] Spawning document extraction for: ${path.basename(filePath)}`);
+    const pythonCmd = process.platform === 'win32' ? 'python' : 'python3';
     execFile(
-      'python3',
+      pythonCmd,
       [pythonScript, filePath],
       { maxBuffer: 25 * 1024 * 1024, timeout: 180000 },
       (error: ExecFileException | null, stdout: string, stderr: string) => {

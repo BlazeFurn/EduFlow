@@ -1,5 +1,5 @@
 import { prisma } from '../config/db.js';
-import { checkOllamaStatus, queryOllama } from './ollamaService.js';
+import { generateGeminiText } from './geminiService.js';
 import { notifyEnrolledStudents } from './notificationService.js';
 import { validateQuestionQuality } from './questionValidator.js';
 import { NotificationType } from '@prisma/client';
@@ -373,7 +373,7 @@ export function buildAcademicQuestionsFromConcepts(
 }
 
 /**
- * Generate quiz questions for a material using Ollama AI or the Grounded Academic Synthesis Engine
+ * Generate quiz questions for a material using Gemini, with rule-based concept extraction fallback.
  */
 export async function generateQuestionsForMaterial(
   materialId: string,
@@ -408,19 +408,16 @@ export async function generateQuestionsForMaterial(
   const targetCount = Math.max(3, Math.min(requestedCount, 15));
   let questions: GeneratedQuestion[] = [];
 
-  // 1. Try Ollama AI generation if available
-  const ollamaStatus = await checkOllamaStatus();
-  if (ollamaStatus.available) {
-    console.log(`[QuizGenerator] Ollama is available. Generating questions with ${ollamaStatus.model}...`);
-    try {
-      const sampledChunks = material.chunks
-        .slice(0, Math.min(12, material.chunks.length))
-        .map((c) => c.content.slice(0, 500))
-        .join('\n\n')
-        .slice(0, 4500);
+  // 1. Try Gemini generation first
+  try {
+    const sampledChunks = material.chunks
+      .slice(0, Math.min(12, material.chunks.length))
+      .map((c) => c.content.slice(0, 500))
+      .join('\n\n')
+      .slice(0, 4500);
 
-      const sysPrompt = `You are a university professor creating an exam for the course topic "${material.title}".
-Based ONLY on the provided verified lecture excerpts, create exactly ${targetCount} high-quality academic multiple-choice questions.
+    const sysPrompt = `You are a university professor creating an exam for the course topic "${material.title}".
+Based ONLY on the provided lecture excerpts, create exactly ${targetCount} high-quality academic multiple-choice questions.
 
 CRITICAL RULES:
 1. Every question must be a complete, grammatically sound sentence testing genuine understanding.
@@ -431,47 +428,45 @@ CRITICAL RULES:
 6. Provide a concise explanation grounded in the text.
 7. Return ONLY a valid JSON array of objects with keys: "questionText", "options" (array of exactly 4 strings), "correctIndex" (0-3), "explanation", "questionType", "difficulty". Do not include markdown codeblocks or preamble.`;
 
-      const prompt = `Course Material Topic: "${material.title}"\n\nVerified Lecture Content:\n${sampledChunks}\n\nGenerate exactly ${targetCount} academic MCQs:`;
+    const prompt = `Course Material Topic: "${material.title}"\n\nLecture Content:\n${sampledChunks}\n\nGenerate exactly ${targetCount} academic MCQs:`;
 
-      const aiResponse = await queryOllama(prompt, sysPrompt);
-      if (aiResponse) {
-        const cleaned = aiResponse.replace(/```json/g, '').replace(/```/g, '').trim();
-        const jsonMatch = cleaned.match(/\[[\s\S]*\]/);
-        if (jsonMatch) {
-          const parsed = JSON.parse(jsonMatch[0]);
-          if (Array.isArray(parsed)) {
-            for (const item of parsed) {
-              const candidate: GeneratedQuestion = {
-                questionText: String(item.questionText || '').trim(),
-                options: Array.isArray(item.options) ? item.options.map((o: any) => String(o).trim()) : [],
-                correctIndex: Number(item.correctIndex),
-                explanation: String(item.explanation || 'Verified by course lecture material.').trim(),
-                pageReference: null,
-                questionType: (['CONCEPTUAL', 'APPLICATION', 'ANALYTICAL', 'SCENARIO', 'KNOWLEDGE'].includes(item.questionType)
-                  ? item.questionType
-                  : 'CONCEPTUAL') as QuestionType,
-                difficulty: (['EASY', 'MEDIUM', 'HARD'].includes(item.difficulty)
-                  ? item.difficulty
-                  : 'MEDIUM') as DifficultyLevel,
-              };
+    const aiResponse = await generateGeminiText(prompt, sysPrompt);
+    if (aiResponse) {
+      const cleaned = aiResponse.replace(/```json/g, '').replace(/```/g, '').trim();
+      const jsonMatch = cleaned.match(/\[[\s\S]*\]/);
+      if (jsonMatch) {
+        const parsed = JSON.parse(jsonMatch[0]);
+        if (Array.isArray(parsed)) {
+          for (const item of parsed) {
+            const candidate: GeneratedQuestion = {
+              questionText: String(item.questionText || '').trim(),
+              options: Array.isArray(item.options) ? item.options.map((o: any) => String(o).trim()) : [],
+              correctIndex: Number(item.correctIndex),
+              explanation: String(item.explanation || 'Verified by course lecture material.').trim(),
+              pageReference: null,
+              questionType: (['CONCEPTUAL', 'APPLICATION', 'ANALYTICAL', 'SCENARIO', 'KNOWLEDGE'].includes(item.questionType)
+                ? item.questionType
+                : 'CONCEPTUAL') as QuestionType,
+              difficulty: (['EASY', 'MEDIUM', 'HARD'].includes(item.difficulty)
+                ? item.difficulty
+                : 'MEDIUM') as DifficultyLevel,
+            };
 
-              // Strict validation
-              const validation = validateQuestionQuality(candidate as any, material.title);
-              if (validation.valid && !questions.some((q) => q.questionText === candidate.questionText)) {
-                questions.push(candidate);
-              }
+            const validation = validateQuestionQuality(candidate as any, material.title);
+            if (validation.valid && !questions.some((q) => q.questionText === candidate.questionText)) {
+              questions.push(candidate);
             }
           }
         }
       }
-    } catch (ollamaErr: any) {
-      console.warn('[QuizGenerator] Ollama query or parsing error, falling back to Academic Synthesis Engine:', ollamaErr.message);
     }
+  } catch (geminiErr: any) {
+    console.warn('[QuizGenerator] Gemini generation or parsing error, falling back to rule-based extraction:', geminiErr.message);
   }
 
-  // 2. If Ollama was offline or returned insufficient questions, complete with Academic Synthesis Engine
+  // 2. Fallback to rule-based concept extraction if Gemini was unavailable or returned too few questions
   if (questions.length < targetCount) {
-    console.log(`[QuizGenerator] Using Grounded Academic Synthesis Engine to generate questions for "${material.title}"...`);
+    console.log(`[QuizGenerator] Completing quiz with concept extraction for "${material.title}"...`);
     const concepts = extractConceptsFromMaterial(material.title, material.chunks);
     const synthesized = buildAcademicQuestionsFromConcepts(material.title, concepts, material.chunks, targetCount);
 

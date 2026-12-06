@@ -1,71 +1,73 @@
-# 🎓 AI-Powered Personalized Learning Assistant (Capstone Project)
+# EduFlow — Personalized Learning Assistant
 
-A university capstone project building a course-aware AI learning companion with **Retrieval-Augmented Generation (RAG)**, local AI models (**Ollama**), vector similarity search (**PostgreSQL + pgvector**), structured multiple-choice quiz generation, and adaptive topic revision.
+EduFlow is a course-aware learning management and study platform built with Next.js, Express, TypeScript, Prisma, PostgreSQL (`pgvector`), Python PDF/OCR extraction, and the Google Gemini API.
 
----
+## Architecture Overview
 
-## 📁 Repository Structure
+- **Frontend (`frontend/`)**: Next.js 16, React 19, Tailwind CSS, light/dark theme tokens, split-screen PDF viewer, AI Tutor chat, document summarizer, and quiz/assignment portals.
+- **Backend (`backend/`)**: Express + TypeScript REST API with JWT authentication, role-based access control (`STUDENT`, `PROFESSOR`, `ADMIN`), Prisma ORM, and PostgreSQL (`pgvector`).
+- **AI & RAG Pipeline (`backend/src/services/`)**:
+  - **Embeddings & Retrieval**: PDF text chunks are embedded using Gemini (`gemini-embedding-001`, 768 dimensions) and queried via `pgvector` cosine distance (`<=>`), with a keyword-scoring fallback.
+  - **AI Tutor (`geminiService.ts`)**: Generates course-grounded explanations with page citations via `@google/genai` (`gemini-3.5-flash-lite` with `gemini-3.8-flash` fallback).
+  - **Summarizer (`summarizerService.ts`)**: Produces `overview`, `detailed`, `exam-notes`, and `simplified` Markdown summaries cached per material version.
+  - **Quiz Generator (`quizGeneratorService.ts`)**: Generates and validates 4-option MCQs grounded in lecture material, with deterministic backend grading.
+- **PDF & OCR Extraction (`backend/src/services/pdf_ocr.py`)**: Multi-stage Python extractor using `pypdfium2` (with `pypdf` fallback), Pillow contrast preprocessing, and Tesseract OCR for scanned pages.
+
+## Repository Structure
 
 ```text
-├── docs/
-│   ├── PHASE_0_CONTEXT.md       # Phase 0: Hardware spike, Ollama setup & benchmarking
-│   └── PHASE_1_CONTEXT.md       # Phase 1: Backend architecture, DB schema & Auth API
-├── scripts/
-│   └── spike_test.js            # Standalone benchmark script for local AI setup
-├── backend/                     # Node.js + Express + TypeScript + Prisma Backend
+├── backend/
 │   ├── prisma/
-│   │   └── schema.prisma        # Database models + pgvector vector(768) definition
+│   │   └── schema.prisma
 │   ├── src/
-│   │   ├── config/              # Database & Ollama client singletons
-│   │   ├── controllers/         # Auth & Course controllers
-│   │   ├── middleware/          # JWT verification & RBAC guards
-│   │   ├── routes/              # Express API route declarations
-│   │   ├── app.ts               # Express application configuration
-│   │   └── server.ts            # Server bootstrap
-│   ├── .env.example             # Environment variable template
+│   │   ├── config/
+│   │   ├── controllers/
+│   │   ├── middleware/
+│   │   ├── routes/
+│   │   ├── services/
+│   │   └── utils/
+│   ├── .env.example
 │   └── package.json
-├── docker-compose.yml           # Pre-configured PostgreSQL 16 + pgvector container
-└── README.md
+├── frontend/
+│   ├── app/
+│   ├── components/
+│   ├── context/
+│   └── lib/
+├── docs/
+│   ├── ASSIGNMENTS_SYSTEM.md
+│   ├── SUPABASE_STORAGE_INTEGRATION.md
+│   └── THEME_SYSTEM.md
+└── docker-compose.yml
 ```
 
----
+## Quick Start
 
-## ⚡ Quick Start for Team Members
-
-### 1. Verify Local AI Environment (Phase 0)
-Make sure Ollama is installed and running:
-```bash
-ollama serve
-ollama pull nomic-embed-text
-ollama pull llama3.2:3b
-node scripts/spike_test.js
-```
-*Read full details in [docs/PHASE_0_CONTEXT.md](file:///docs/PHASE_0_CONTEXT.md).*
-
-### 2. Start PostgreSQL with pgvector
+### 1. Start PostgreSQL with `pgvector`
 ```bash
 docker compose up -d postgres
 ```
+Or configure `DATABASE_URL` in `backend/.env` to point to an active Supabase / PostgreSQL database with the `vector` extension enabled.
 
-### 3. Setup and Start Backend (Phase 1)
+### 2. Setup and Run Backend
 ```bash
 cd backend
 npm install
 cp .env.example .env
+# Add your DATABASE_URL, JWT_SECRET, and GEMINI_API_KEY in .env
 npx prisma generate
-npx prisma migrate dev --name init_schema
+npx prisma db push
 npm run dev
 ```
-*Read API endpoints and testing guide in [docs/PHASE_1_CONTEXT.md](file:///docs/PHASE_1_CONTEXT.md).*
 
----
+### 3. Setup and Run Frontend
+```bash
+cd frontend
+npm install
+npm run dev
+```
 
-## 🗺️ Project Phases Overview
-- [x] **Phase 0:** Hardware Spike & AI Infrastructure Verification
-- [x] **Phase 1:** Backend Foundation, PostgreSQL (pgvector) & RBAC Authentication
-- [ ] **Phase 2:** PDF Ingestion, Text/Page Extraction, Chunking & Embedding Pipeline
-- [ ] **Phase 3:** Grounded Course RAG Chat with Streaming (SSE)
-- [ ] **Phase 4:** Structured MCQ Generation & Deterministic Grading
-- [ ] **Phase 5:** Student Topic Mastery & Weakness Revision Engine
-- [ ] **Phase 6:** Next.js Modern UI with Split-Screen PDF Viewer
-- [ ] **Phase 7:** Evaluation, Latency Benchmarking & Final Capstone Viva Prep
+### 4. Python OCR Dependencies (Optional for scanned PDFs)
+```bash
+pip install pypdfium2 pypdf pillow
+```
+Install Tesseract OCR and ensure `tesseract` is available on `PATH`.

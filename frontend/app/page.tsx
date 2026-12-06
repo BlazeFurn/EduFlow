@@ -29,12 +29,12 @@ export default function Home() {
         </h1>
 
         <p style={{ fontSize: '1.15rem', color: '#9ca3af', lineHeight: 1.7, marginBottom: '2.5rem', maxWidth: '560px', margin: '0 auto 2.5rem' }}>
-          Ask questions grounded in your lecture notes. Generate smart quizzes. Track your weak topics and get targeted revision recommendations — all offline with local AI.
+          Ask questions grounded in your lecture notes. Generate smart quizzes. Track your weak topics and get targeted revision recommendations — scoped to your enrolled courses.
         </p>
 
         {/* Feature pills */}
         <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center', flexWrap: 'wrap', marginBottom: '3rem' }}>
-          {['📄 PDF-Grounded RAG Answers', '🧠 Auto MCQ Generation', '📊 Topic Mastery Tracking', '🔒 100% Private & Offline'].map((f) => (
+          {['PDF-Grounded RAG Answers', 'Auto MCQ Generation', 'Topic Mastery Tracking', 'Course-Isolated & Grounded'].map((f) => (
             <span key={f} style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '9999px', padding: '0.4rem 1rem', fontSize: '0.8rem', color: '#d1d5db' }}>{f}</span>
           ))}
         </div>

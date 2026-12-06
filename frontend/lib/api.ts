@@ -181,7 +181,7 @@ export const materialApi = {
 
 export const tutorApi = {
   ask: (courseId: string, body: { question: string; materialId?: string }) =>
-    apiFetch<{ answer: string; citations: Citation[]; ollamaActive: boolean }>(`/courses/${courseId}/tutor`, {
+    apiFetch<{ answer: string; citations: Citation[]; geminiActive: boolean }>(`/courses/${courseId}/tutor`, {
       method: 'POST',
       body: JSON.stringify(body),
     }),

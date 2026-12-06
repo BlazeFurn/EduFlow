@@ -31,7 +31,7 @@ flowchart TD
 
 ## 2. Centralized Storage Service API
 
-Located in [`backend/src/services/supabaseStorageService.ts`](file:///Users/siddharth/iCloud%20Drive%20%28Archive%29%20-%201/Desktop/Desktop%20-%20Siddharth%E2%80%99s%20MacBook%20Air/projects/capston%20project%20/backend/src/services/supabaseStorageService.ts):
+Located in `backend/src/services/supabaseStorageService.ts`:
 
 | Method | Signature | Purpose |
 | :--- | :--- | :--- |
@@ -51,7 +51,7 @@ Located in [`backend/src/services/supabaseStorageService.ts`](file:///Users/sidd
 
 ## 3. Database Schema Extensions
 
-In [`backend/prisma/schema.prisma`](file:///Users/siddharth/iCloud%20Drive%20%28Archive%29%20-%201/Desktop/Desktop%20-%20Siddharth%E2%80%99s%20MacBook%20Air/projects/capston%20project%20/backend/prisma/schema.prisma):
+In `backend/prisma/schema.prisma`:
 
 - **`Material`**: Added `storageBucket` (default: `"eduflow-pdfs"`) and `storageKey` (`String?`).
 - **`Assignment`**: Added `storageBucket` (default: `"eduflow-pdfs"`) and `attachmentKey` (`String?`).
@@ -77,31 +77,7 @@ SUPABASE_STORAGE_BUCKET="eduflow-pdfs"
 
 ---
 
-## 5. Running the PDF Migration Script
-
-The migration utility [`backend/src/scripts/migrateUploadsToSupabase.ts`](file:///Users/siddharth/iCloud%20Drive%20%28Archive%29%20-%201/Desktop/Desktop%20-%20Siddharth%E2%80%99s%20MacBook%20Air/projects/capston%20project%20/backend/src/scripts/migrateUploadsToSupabase.ts) safely syncs existing local PDFs to Supabase Storage with SHA-256 checksum verification.
-
-### Step 1: Run Dry-Run Simulation (No Changes)
-```bash
-cd backend
-npx tsx src/scripts/migrateUploadsToSupabase.ts --dry-run
-```
-
-### Step 2: Run Live Migration
-```bash
-cd backend
-npx tsx src/scripts/migrateUploadsToSupabase.ts
-```
-
-### Migration Safety Guarantees:
-- **Checksum Verified:** Uploaded files are immediately re-downloaded in memory and verified with SHA-256 before updating database rows.
-- **Idempotent:** Files already containing a `storageKey` in the database are safely skipped.
-- **Zero Local Deletions:** Local disk files are NEVER deleted by the migration script.
-- **Size Enforced:** Files exceeding 20 MB are identified and flagged before attempting upload.
-
----
-
-## 6. Verification & Test Plan
+## 5. Verification & Test Plan
 
 1. **Course Material Upload:**
    - Log in as a Professor -> Course Workspace -> Materials tab -> Upload PDF (< 20 MB).

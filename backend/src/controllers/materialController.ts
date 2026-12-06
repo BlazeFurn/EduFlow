@@ -2,7 +2,6 @@ import express, { Response } from 'express';
 import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
-import pdfParse from 'pdf-parse';
 import { prisma } from '../config/db.js';
 import { AuthenticatedRequest } from '../middleware/authMiddleware.js';
 
@@ -51,8 +50,8 @@ export const uploadPdfMiddleware = (req: express.Request, res: express.Response,
   });
 };
 
-import { getOllamaEmbedding } from '../services/ollamaService.js';
-import { extractDocumentWithQuality, extractTextWithOcr } from '../services/ocrService.js';
+import { getGeminiEmbedding } from '../services/geminiService.js';
+import { extractDocumentWithQuality } from '../services/ocrService.js';
 import { queueQuizGenerationForMaterial } from '../services/quizGeneratorService.js';
 import { notifyEnrolledStudents } from '../services/notificationService.js';
 import { NotificationType } from '@prisma/client';
@@ -334,9 +333,9 @@ export async function processPdfChunks(materialId: string, filePath: string) {
           },
         });
 
-        // Attempt pgvector embedding if Ollama embedding service is active
+        // Store pgvector embedding when Gemini API is configured
         try {
-          const embedding = await getOllamaEmbedding(chunkContent);
+          const embedding = await getGeminiEmbedding(chunkContent);
           if (embedding && Array.isArray(embedding) && embedding.length === 768) {
             const vectorString = `[${embedding.join(',')}]`;
             await prisma.$executeRawUnsafe(
